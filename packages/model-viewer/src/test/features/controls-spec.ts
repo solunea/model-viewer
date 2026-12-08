@@ -331,10 +331,12 @@ suite('Controls', () => {
       await element.updateComplete;
       expect(element.getFieldOfView()).to.be.closeTo(25, 0.00001);
 
-      element.fieldOfView = '120deg';
+      element.maxFieldOfView = '100deg';
+      element.fieldOfView = '140deg';
       element.jumpCameraToGoal();
       await element.updateComplete;
-      expect(element.getFieldOfView()).to.be.closeTo(100, 0.00001);
+      expect(element.getMaximumFieldOfView()).to.be.closeTo(120, 0.00001);
+      expect(element.getFieldOfView()).to.be.closeTo(120, 0.00001);
     });
 
     test('skybox-only constraint changes do not jump camera orbit', async () => {

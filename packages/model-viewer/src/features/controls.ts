@@ -62,7 +62,7 @@ export const DEFAULT_FOV_DEG = 30;
 export const DEFAULT_MIN_FOV_DEG = 12;
 const SKYBOX_ONLY_CAMERA_RADIUS = 0.001;
 const SKYBOX_ONLY_MIN_FOV_DEG = 25;
-const SKYBOX_ONLY_MAX_FOV_DEG = 100;
+const SKYBOX_ONLY_MAX_FOV_DEG = 120;
 
 export const DEFAULT_CAMERA_ORBIT = '0deg 75deg 105%';
 const DEFAULT_CAMERA_TARGET = 'auto auto auto';
