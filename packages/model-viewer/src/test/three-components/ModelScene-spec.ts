@@ -16,7 +16,7 @@
 import '../renderer-gate.js';
 
 import {expect} from 'chai';
-import {BoxGeometry, LinearSRGBColorSpace, LoopRepeat, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, SphereGeometry, SRGBColorSpace, Texture, Vector3, WebGLRenderer, WebGLRenderTarget} from 'three';
+import {BoxGeometry, DirectionalLight, LinearSRGBColorSpace, LoopRepeat, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, SphereGeometry, SRGBColorSpace, Texture, Vector3, WebGLRenderer, WebGLRenderTarget} from 'three';
 
 import {$scene} from '../../model-viewer-base.js';
 import {ModelViewerElement} from '../../model-viewer.js';
@@ -130,6 +130,23 @@ suite('ModelScene', () => {
     });
   });
 
+  test('pads the contact shadow receiver and camera for a flat model', () => {
+    scene.boundingBox.min.set(-1, 0, 0);
+    scene.boundingBox.max.set(1, 2, 0);
+    const shadow = new Shadow(scene, 1, 'bottom');
+    try {
+      const floor = shadow.getObjectByName('ShadowFloor')!;
+      const camera = floor.parent as OrthographicCamera;
+      expect(floor.scale.x).to.be.greaterThan(3);
+      expect(floor.scale.y).to.be.greaterThan(1);
+      expect(camera.right - camera.left).to.equal(floor.scale.x);
+      expect(camera.top - camera.bottom).to.equal(floor.scale.y);
+      expect(scene.boundingBox.max.toArray()).to.deep.equal([1, 2, 0]);
+    } finally {
+      shadow.dispose();
+    }
+  });
+
   suite('shadow orbit interpolation', () => {
     setup(async () => {
       await scene.setSource(assetPath('models/soldier.glb'));
@@ -193,6 +210,10 @@ suite('ModelScene', () => {
       const grazingWidth = floor.scale.x;
       scene.setShadowOrbit(-Math.PI / 2, Math.PI / 6);
       expect(floor.scale.x).to.be.lessThan(grazingWidth);
+      expect(floor.scale.x).to.be.at.least(15 * (max.x - min.x));
+      expect(floor.scale.y).to.be.at.least(15 * (max.z - min.z));
+      const light = scene.shadow!.getObjectByName('ShadowLight') as DirectionalLight;
+      expect(light.shadow.mapSize.toArray()).to.deep.equal([4096, 4096]);
     });
   });
 

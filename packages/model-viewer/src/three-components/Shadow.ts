@@ -39,12 +39,16 @@ const DEFAULT_SHADOW_PHI = 0;
 // Softness maps to resolution between 2^LOG_MAX and 2^LOG_MIN
 const LOG_MAX_RESOLUTION = 9;
 const LOG_MIN_RESOLUTION = 6;
+// Add this fraction of the longest footprint edge to each side.
+const BASIC_SHADOW_PADDING = 0.25;
 const DEFAULT_HARD_INTENSITY = 0.3;
 const WEBGPU_ANIMATED_SHADOW_INTERVAL_MS = 1000 / 30;
 
 // Fit the projection around the casters with room for the penumbra.
 const PCSS_FRUSTUM_SCALE = 4;
-const PCSS_MAP_SIZE = 2048;
+const PCSS_MAP_SIZE = 4096;
+const PCSS_RECEIVER_SCALE = 15;
+const PCSS_RECEIVER_PADDING = 0.75;
 
 // ─── Blur shaders (compatible with Three.js r183) ───────────────────
 const BLUR_VERTEX = `varying vec2 vUv;
@@ -628,11 +632,12 @@ export class Shadow extends Object3D {
 
   private setMapSize(maxMapSize: number) {
     const {size} = this;
-    const baseWidth = Math.floor(size.x > size.z ? maxMapSize : maxMapSize * size.x / size.z);
-    const baseHeight = Math.floor(size.x > size.z ? maxMapSize * size.z / size.x : maxMapSize);
-    const TAP_WIDTH = 10;
-    const width = TAP_WIDTH + baseWidth;
-    const height = TAP_WIDTH + baseHeight;
+    const footprint = Math.max(size.x, size.z) || size.y || Number.EPSILON;
+    const texelSize = footprint / maxMapSize;
+    // Keep the original texel density and reserve space for the blur taps.
+    const paddingPixels = Math.ceil(2 * BASIC_SHADOW_PADDING * maxMapSize) + 10;
+    const width = Math.ceil(size.x / texelSize) + paddingPixels;
+    const height = Math.ceil(size.z / texelSize) + paddingPixels;
 
     if (this.renderTarget != null &&
         (this.renderTarget.width !== width || this.renderTarget.height !== height)) {
@@ -650,8 +655,8 @@ export class Shadow extends Object3D {
     }
 
     if (this.basicCamera != null) {
-      const scaleW = size.x * (1 + TAP_WIDTH / baseWidth);
-      const scaleH = size.z * (1 + TAP_WIDTH / baseHeight);
+      const scaleW = width * texelSize;
+      const scaleH = height * texelSize;
       this.basicCamera.left = -scaleW / 2;
       this.basicCamera.right = scaleW / 2;
       this.basicCamera.top = scaleH / 2;
@@ -802,7 +807,7 @@ export class Shadow extends Object3D {
 
     // Project the model bounds, with room for the penumbra, onto the receiver.
     // The light's far plane bounds the reach even at a grazing angle.
-    const padding = this.maxDimension / 2;
+    const padding = this.maxDimension * PCSS_RECEIVER_PADDING;
     const height = Math.max(0, this.boundingBox.max[normal] - this.floor.position[normal]);
     const maxTravel = this.light.shadow.camera.far - distance + this.size.length() / 2;
     const travel = direction[normal] < 0 ? 0 : Math.min(
@@ -811,8 +816,10 @@ export class Shadow extends Object3D {
     const shiftX = -travel * direction.x;
     const shiftY = -travel * direction[tangent];
 
-    const halfWidth = Math.max(this.size.x * 5, this.size.x / 2 + padding);
-    const halfHeight = Math.max(this.size[tangent] * 5, this.size[tangent] / 2 + padding);
+    const halfWidth = Math.max(this.size.x * PCSS_RECEIVER_SCALE / 2,
+        this.size.x / 2 + padding);
+    const halfHeight = Math.max(this.size[tangent] * PCSS_RECEIVER_SCALE / 2,
+        this.size[tangent] / 2 + padding);
     const extraWidth = Math.max(0, Math.abs(shiftX) + this.size.x / 2 + padding - halfWidth);
     const extraHeight = Math.max(
         0, Math.abs(shiftY) + this.size[tangent] / 2 + padding - halfHeight);
